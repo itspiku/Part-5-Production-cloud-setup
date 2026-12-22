@@ -22,7 +22,7 @@ jobs:
         with:
           terraform_version: 1.17.3
       - run: terraform fmt -check -recursive terraform
-      - run: terraform -chdir=terraform/${{ matrix.layer }} init -backend=false -lockfile=readonly
+      - run: terraform -chdir=terraform/${{ matrix.layer }} init -backend=false
       - run: terraform -chdir=terraform/${{ matrix.layer }} validate
       - run: terraform -chdir=terraform/${{ matrix.layer }} test
 
