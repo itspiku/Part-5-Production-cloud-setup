@@ -1,0 +1,13 @@
+# Downloaded tools
+.tools/
+
+# Terraform
+.terraform/
+.terraform-*/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+
+# Holds your email and AWS settings
+terraform/foundation/terraform.tfvars
