@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Confirms an environment runs the version Terraform just asked for, then tries it as a visitor.
 #   scripts/verify.sh staging
+# shellcheck source=scripts/lib.sh
 source "$(dirname "$0")/lib.sh"
 
 env=${1:?which environment?}

@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Shared by the other scripts. Source it; don't run it.
 set -euo pipefail
 export MSYS_NO_PATHCONV=1 # Git Bash would otherwise rewrite names such as /storeops/…

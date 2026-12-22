@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Makes the bucket that holds Terraform's state. Run once per AWS account; repeating is harmless.
+# shellcheck source=scripts/lib.sh
 source "$(dirname "$0")/lib.sh"
 
 bucket=storeops-state-$(account_id)

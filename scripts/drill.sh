@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Restores the latest production backup into the drill environment, checks it, and adds the result
 # to docs/DRILLS.md. The caller destroys the environment afterwards.
+# shellcheck source=scripts/lib.sh
 source "$(dirname "$0")/lib.sh"
 
 vault=storeops

@@ -4,6 +4,7 @@
 #   scripts/tf.sh foundation|production|staging|drill  plan|apply|destroy|output|state  [Terraform options]
 #
 # An environment keeps the version it is running. To release another one, set WEB_DIGEST.
+# shellcheck source=scripts/lib.sh
 source "$(dirname "$0")/lib.sh"
 
 env=${1:?which layer?} command=${2:?plan, apply, destroy, output or state?}

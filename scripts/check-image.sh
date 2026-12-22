@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Waits for AWS to scan an image and fails if it has a critical vulnerability.
 #   scripts/check-image.sh web sha256:…
+# shellcheck source=scripts/lib.sh
 source "$(dirname "$0")/lib.sh"
 
 repository=storeops/${1:?app name} digest=${2:?image digest}
