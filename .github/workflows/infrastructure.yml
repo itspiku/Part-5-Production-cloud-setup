@@ -1,0 +1,25 @@
+# Applies changes to this repository's Terraform: staging first, then production after approval.
+name: Infrastructure
+
+on:
+  push:
+    branches: [main]
+    paths: ["terraform/platform/**", "terraform/modules/**", "terraform/common.tfvars"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  staging:
+    if: vars.AWS_ACCOUNT_ID != '' # Nothing to do until AWS is set up.
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: staging
+
+  production:
+    needs: staging
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: production

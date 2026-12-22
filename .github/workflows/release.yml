@@ -1,0 +1,83 @@
+# Releases an app: build once, try it on staging, then the same image on production after approval.
+# An app repository calls this after its own tests pass on main.
+name: Release
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  build:
+    name: Build the image
+    runs-on: ubuntu-24.04-arm # The servers are ARM too, so this builds without emulation.
+    timeout-minutes: 30
+    outputs:
+      digest: ${{ steps.existing.outputs.digest || steps.push.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: itspiku/Part-5-Production-cloud-setup
+          ref: main
+          path: .platform
+          persist-credentials: false
+
+      - id: settings
+        run: |
+          source .platform/scripts/lib.sh
+          echo "region=$AWS_REGION" >> "$GITHUB_OUTPUT"
+
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT_ID }}:role/storeops-shared-build-web
+          aws-region: ${{ steps.settings.outputs.region }}
+
+      # Tags can't be overwritten. A rerun uses the image it built the first time.
+      - id: existing
+        run: |
+          digest=$(aws ecr describe-images --repository-name storeops/web --image-ids "imageTag=$GITHUB_SHA" \
+            --query 'imageDetails[0].imageDigest' --output text 2>/dev/null || true)
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+
+      - id: login
+        if: steps.existing.outputs.digest == ''
+        uses: aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47 # v2.2.1
+
+      - if: steps.existing.outputs.digest == ''
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - id: push
+        if: steps.existing.outputs.digest == ''
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.login.outputs.registry }}/storeops/web:${{ github.sha }}
+          # Extra build records would wrap the image in an index, which AWS's scanner can't read.
+          provenance: false
+          sbom: false
+
+      - name: Check for critical vulnerabilities
+        env:
+          DIGEST: ${{ steps.existing.outputs.digest || steps.push.outputs.digest }}
+        run: bash .platform/scripts/check-image.sh web "$DIGEST"
+
+  staging:
+    needs: build
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: staging
+      web_digest: ${{ needs.build.outputs.digest }}
+
+  production:
+    needs: [build, staging]
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: production
+      web_digest: ${{ needs.build.outputs.digest }}
