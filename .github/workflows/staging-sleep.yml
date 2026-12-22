@@ -1,0 +1,40 @@
+# Destroys staging every night. The next deploy rebuilds it from nothing, which saves money and
+# keeps proving that it can be done.
+name: Staging sleep
+
+on:
+  schedule:
+    - cron: "15 19 * * *" # 01:00 in Nepal
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  destroy:
+    if: vars.AWS_ACCOUNT_ID != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    environment: staging
+    concurrency:
+      group: deploy-staging
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: settings
+        run: |
+          source scripts/lib.sh
+          echo "region=$AWS_REGION" >> "$GITHUB_OUTPUT"
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT_ID }}:role/storeops-shared-deploy-staging
+          aws-region: ${{ steps.settings.outputs.region }}
+          role-duration-seconds: 7200
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+      - run: bash scripts/tf.sh staging destroy -auto-approve
