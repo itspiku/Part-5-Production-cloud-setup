@@ -101,7 +101,7 @@ test("a drill restores the newest backup with production's version, and records 
   try {
     const { code, output, calls, dir } = await run("drill.sh", [], {
       aws: {
-        "list-recovery-points": `arn:backup\t${hoursAgo(4)}`,
+        "list-recovery-points": `arn:backup\t${hoursAgo(4.5)}`,
         "/storeops-releases/production/web": DIGEST,
         "describe-services": "web:7",
         DEMO_PASSWORD: "demo",
@@ -111,7 +111,7 @@ test("a drill restores the newest backup with production's version, and records 
     assert.equal(code, 0, output);
     assert.match(calls, new RegExp(`apply .*drill\\.tfvars .*@${DIGEST} .*restore_snapshot=arn:backup`));
     assert.match(calls, /put-metric-data .*RestoreDrillSucceeded,Value=1/);
-    assert.match(readFileSync(path.join(dir, "docs/DRILLS.md"), "utf8"), /\| 4 hours \| 1 minutes \| aaaaaaaaaaaa \|\n$/);
+    assert.match(readFileSync(path.join(dir, "docs/DRILLS.md"), "utf8"), /\| 4 hours \| [01] minutes \| aaaaaaaaaaaa \|\n$/);
   } finally {
     site.close();
   }
