@@ -16,10 +16,12 @@ locals {
   web_secret_names = toset(["DATABASE_URL_TENANT", "DATABASE_URL_SYSTEM", "BETTER_AUTH_SECRET", "DEMO_PASSWORD"])
 
   # A person stores these. Terraform only points at them.
-  stripe_secrets = var.stripe ? {
-    for name in ["STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "STRIPE_PRO_PRICE_ID"] :
-    name => "${local.parameter_arn}/web/${name}"
-  } : {}
+  provided_secrets = {
+    for name in concat(
+      var.stripe ? ["STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "STRIPE_PRO_PRICE_ID"] : [],
+      var.mail ? ["SMTP_URL", "MAIL_FROM"] : [],
+    ) : name => "${local.parameter_arn}/web/${name}"
+  }
   parameter_arn = "arn:aws:ssm:${var.region}:${data.aws_caller_identity.current.account_id}:parameter/storeops/${var.environment}"
 }
 

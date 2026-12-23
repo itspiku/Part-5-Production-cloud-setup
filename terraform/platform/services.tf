@@ -29,7 +29,7 @@ module "web" {
     CLIENT_IP_HEADER   = "x-client-ip"
     DATABASE_POOL_SIZE = "5"
   }
-  secrets = merge({ for name, item in aws_ssm_parameter.web : name => item.arn }, local.stripe_secrets)
+  secrets = merge({ for name, item in aws_ssm_parameter.web : name => item.arn }, local.provided_secrets)
 
   migration = {
     command = ["node", "ops/bin/deploy-database.mjs"]

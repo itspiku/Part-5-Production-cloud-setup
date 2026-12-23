@@ -69,6 +69,12 @@ variable "stripe" {
   default     = false
 }
 
+variable "mail" {
+  description = "Let the store app send email. First store the two settings, as docs/SETUP.md describes."
+  type        = bool
+  default     = false
+}
+
 variable "secrets_version" {
   description = "Raise by one to replace every generated password. Signs everyone out."
   type        = number

@@ -148,6 +148,18 @@ resource "aws_vpc_security_group_egress_rule" "tasks_https" {
   to_port           = 443
 }
 
+# Encrypted mail (SMTPS). AWS blocks port 25, and nothing here needs it.
+resource "aws_vpc_security_group_egress_rule" "tasks_mail" {
+  count = var.mail ? 1 : 0
+
+  security_group_id = aws_security_group.tasks.id
+  description       = "Mail service"
+  cidr_ipv4         = "0.0.0.0/0"
+  ip_protocol       = "tcp"
+  from_port         = 465
+  to_port           = 465
+}
+
 resource "aws_vpc_security_group_egress_rule" "tasks_database" {
   security_group_id            = aws_security_group.tasks.id
   description                  = "To the database"

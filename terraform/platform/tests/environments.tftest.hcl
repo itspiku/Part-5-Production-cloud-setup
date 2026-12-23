@@ -115,6 +115,32 @@ run "owner_password_stays_with_migrations" {
   }
 }
 
+run "mail_is_off_by_default" {
+  command = plan
+
+  assert {
+    condition     = length(aws_vpc_security_group_egress_rule.tasks_mail) == 0 && !strcontains(module.web.app_container, "SMTP_URL")
+    error_message = "Without mail, the app must not get its settings or an open mail port. Drills hold real addresses."
+  }
+}
+
+run "mail_can_be_turned_on" {
+  command = plan
+
+  variables {
+    mail = true
+  }
+
+  assert {
+    condition     = one(aws_vpc_security_group_egress_rule.tasks_mail[*].from_port) == 465
+    error_message = "Mail needs the encrypted port."
+  }
+  assert {
+    condition     = strcontains(module.web.app_container, "parameter/storeops/production/web/SMTP_URL") && strcontains(module.web.app_container, "parameter/storeops/production/web/MAIL_FROM")
+    error_message = "The app needs both mail settings."
+  }
+}
+
 run "staging_can_be_destroyed_nightly" {
   command = plan
 
