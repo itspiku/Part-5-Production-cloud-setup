@@ -59,4 +59,4 @@ The same works for `terraform/foundation`. The tests check, for example, that pr
 
 - One database server in one zone. If the zone fails, the site is down until it recovers or is restored. `multi_az = true` fixes that for about $14 a month.
 - The address is a `cloudfront.net` name, which changes if production is rebuilt. A custom domain isn't set up yet.
-- The AI agent and invoice reader aren't deployed yet. [PLAN.md](docs/PLAN.md) lists what they need.
+- The AI agent and invoice reader aren't deployed yet. They use open models that need a graphics card, so [PLAN.md](docs/PLAN.md#hosting-the-ai-parts) compares the ways to host them.

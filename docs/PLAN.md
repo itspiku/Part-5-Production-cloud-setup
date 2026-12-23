@@ -6,6 +6,8 @@ Changed while building:
 
 - **Drills run twice a week.** CloudWatch can look back 7 days at most, so a weekly drill that started late would raise false alarms.
 - **The demo reset runs its own script** in a container and doesn't call the website.
+- **Email was added** to the store app, so Part 5 can pass its settings and open the encrypted mail port. It is off by default.
+- **Parts 2 and 4 moved to open AI models** that run on a graphics card, so [hosting them](#hosting-the-ai-parts) now needs a decision.
 - **Terraform makes each release itself.** It runs the migration, then switches the version, so a rebuild and a release are the same command.
 
 ## Goal
@@ -26,9 +28,9 @@ Points 1 and 2 are the original goal. Points 3 and 4 prove that the pipeline and
 | Part | State on 2026-12-23 | On AWS |
 |---|---|---|
 | 1. Store SaaS | Built | Web service, first to go live |
-| 2. AI agent | Built, but runs only against its stand-in store | Web service, after the gaps below are closed |
-| 3. Evaluations | In progress | Not hosted. Runs in the release pipeline and blocks a bad agent release |
-| 4. Invoice reader | Empty | Later: file bucket, queue and worker, added when the code exists |
+| 2. AI agent | Built, still changing | Web service, after the gaps below are closed |
+| 3. Evaluations | Built, still changing | Not hosted. Runs in the release pipeline and blocks a bad agent release |
+| 4. Invoice reader | Built, still changing | Website and worker, sharing the database server. Its queue runs in PostgreSQL |
 
 ## Design
 
@@ -60,7 +62,7 @@ flowchart LR
 
 ### Choices that trade something away
 
-- **Containers get public addresses, but accept traffic only from the load balancer.** They need outbound access to Stripe and the Claude API. A NAT gateway would hide them for about $33 a month more. The database stays fully private.
+- **Containers get public addresses, but accept traffic only from the load balancer.** They need outbound access to Stripe and a mail service. A NAT gateway would hide them for about $33 a month more. The database stays fully private.
 - **One database server in one zone.** If that zone fails, the site is down until AWS recovers it or we restore. Multi-AZ is one setting, for about $14 a month more.
 - **One AWS account.** Separate accounts isolate staging from production better, but joining an AWS Organization stops a new account earning more free credits. Each environment has its own network, state file, secrets and roles, so it can move later.
 - **HTTP between CloudFront and the load balancer.** This stays on the private path. Encrypting it needs a domain and certificate, so it comes with the custom domain.
@@ -117,7 +119,7 @@ Each alert links to a short runbook entry that says what to do.
 
 ## Problems found in the existing apps
 
-These come from reading and testing the code. The Part 1 fixes are made, except the store API. The Part 2 ones are not.
+These come from reading and testing the code. The Part 1 fixes are made. The others are not.
 
 | Where | Problem | Fix |
 |---|---|---|
@@ -130,9 +132,11 @@ These come from reading and testing the code. The Part 1 fixes are made, except 
 | Part 1 backups | Tables use `FORCE ROW LEVEL SECURITY`, so `pg_dump` as the RDS owner may refuse to run | Use storage-level snapshots, which aren't affected |
 | Part 2 startup | Only a development start command exists | Add a production one with demo mode off |
 | Part 2 login | Its database role is created without a password | Set one from the secret store |
-| Part 2 orders | It calls `/v1/stores/…`, which **Part 1 doesn't have** | Build that API in Part 1. Until then the agent can go live only as a stand-in demo |
-| Part 2 replies | Nothing is sent while Claude is thinking, so CloudFront may cut a slow reply | Send a small keep-alive and raise the timeout |
-| Part 2 cost | Limits are per chat, not in total | Set a monthly spending limit in the Claude Console |
+| Part 2 orders | It calls `/v1/stores/…`, which Part 1 didn't have | Part 1 now has that API. Try the two together before releasing the agent |
+| Part 2 replies | Nothing is sent while the model is thinking, so CloudFront may cut a slow reply | Send a small keep-alive and raise the timeout |
+| Part 2 cost | Limits are per chat, not in total | Only matters with a pay-per-use model. Then add a daily limit in the app |
+| Parts 2 and 4 packaging | No Dockerfile | Add one to each |
+| Part 4 login | Its database role is created without a password | Set one from the secret store, as Part 1 does |
 
 ## Cost
 
@@ -150,7 +154,7 @@ List prices for `us-east-1` from AWS's price files on 2026-12-23, for 730 hours.
 - **Without the agent:** about $41.
 - **Staging:** about $0.08 an hour while it exists.
 - **Small extras not in the subtotal:** logs, outside uptime checks, backup storage, drills, and traffic beyond free allowances. Allow a few dollars.
-- **Not included:** Claude API use and tax.
+- **Not included:** AI model use and tax.
 - **Mumbai (`ap-south-1`)** comes to about the same total, so choose the region by where users are. The default is `us-east-1`, and it's one setting.
 
 New AWS accounts get $100 in credits, and up to $100 more for completing activities. That covers roughly two to three months. AWS's own pages disagree on whether credits last 6 or 12 months, so check the date in the billing console.
@@ -158,6 +162,18 @@ New AWS accounts get $100 in credits, and up to $100 more for completing activit
 Choose the **paid plan** at sign-up. Credits still apply. The free plan suspends the account after 6 months or when credits run out, and deletes everything 90 days later.
 
 To pause spending, one command destroys everything except the backup vault, state and images. The runbook brings it back.
+
+## Hosting the AI parts
+
+Both apps now use open models. On your own computer they are free. On AWS there are three ways:
+
+| Option | Cost | Trade-off |
+|---|---|---|
+| Demo without a live model | The app containers only | The agent uses scripted replies. The invoice reader shows samples it read earlier. Both already support this |
+| Qwen3 on Amazon Bedrock, for the agent | Pay per use, nothing when idle | It offers the OpenAI-style interface the agent uses, but as a 32B model or larger, not the 8B one tested here. Part 3's evaluations must run again |
+| Own server with a graphics card, `g4dn.xlarge` | About $384 a month if always on | Runs the same models as here. Several times the cost of everything else together |
+
+**Recommended:** go live without a live model first, then try Bedrock for the agent. Keep reading real invoices on your own computer, which is also that part's privacy promise.
 
 ## Build order
 
@@ -170,7 +186,7 @@ To pause spending, one command destroys everything except the backup vault, stat
 | 5 | Staging with the store app; destroy and rebuild it | Yes |
 | 6 | Production, backups, alarms | Yes |
 | 7 | Prove it: broken release, forced outage, restore drill | Yes |
-| 8 | AI agent, once the Part 1 API exists | Yes |
+| 8 | AI agent and invoice reader, after choosing how to host their models | Yes |
 | 9 | README with diagram, measured results and screenshots | No |
 
 ## What only you can do
@@ -178,7 +194,8 @@ To pause spending, one command destroys everything except the backup vault, stat
 1. Create the AWS account, turn on two-step login, and sign in on this computer.
 2. Commit and push this repository first, then the Part 1 changes, which use its release workflow.
 3. Approve production releases, and confirm the alert email subscription.
-4. Enter the Stripe test keys and Claude API key.
+4. Enter the Stripe test keys and mail settings, if you want them.
+5. Choose how to host the AI models.
 
 ## Still to confirm on real AWS
 
@@ -187,7 +204,6 @@ To pause spending, one command destroys everything except the backup vault, stat
 | GitHub's new login format for jobs that use an environment. Its docs show only the branch form | Print the token's claims in a first test run |
 | Whether alarms trigger rollback for blue/green. AWS pages disagree | The broken release in step 7. If not, use rolling releases, where it is documented |
 | Whether 0.5 GB and 1 GB of memory are enough | Measure in staging |
-
 | Whether ECS accepts an alarm that adds two measurements together | The first staging deploy |
 | Whether the deploy permissions are complete | The first staging deploy. A missing one fails with a clear message |
 
@@ -197,6 +213,7 @@ Multi-region failover, Kubernetes, a service mesh and paid monitoring tools. Non
 
 ## Sources
 
+- [Qwen3 32B on Amazon Bedrock](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-qwen-qwen3-32b.html) and [g4dn.xlarge price](https://www.devzero.io/instances/aws/g4dn.xlarge)
 - [App Runner availability change](https://docs.aws.amazon.com/apprunner/latest/dg/apprunner-availability-change.html)
 - [CloudFront VPC origins](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-vpc-origins.html)
 - [CloudFront flat-rate plans](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/flat-rate-pricing-plan.html): the $0 plan excludes VPC origins, so this uses pay-as-you-go
