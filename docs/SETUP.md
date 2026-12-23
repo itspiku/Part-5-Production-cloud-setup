@@ -67,7 +67,16 @@ done
 
 Then add `stripe = true` to `terraform/platform/production.tfvars` and merge it.
 
-## 6. Prove it
+## 6. Email (optional)
+
+Turns on "Forgot your password?" and invitations by email. Any mail service that offers SMTP on port 465 works. Store the two values the same way as the Stripe keys, with these names:
+
+- `SMTP_URL`: `smtps://USER:PASSWORD@HOST:465`. Write special characters as `%` codes, such as `%40` for `@`.
+- `MAIL_FROM`: `Storeops <hello@your-domain>`
+
+Then add `mail = true` to `terraform/platform/production.tfvars` and merge it. Ask for a reset link for your own account to check that it arrives. Staging and drills never send email.
+
+## 7. Prove it
 
 Do these once and note the results in the README.
 

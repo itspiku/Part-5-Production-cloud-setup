@@ -127,7 +127,7 @@ To return: `bash scripts/tf.sh production apply -var=restore_snapshot=storeops-p
 
 Raise `secrets_version` by one in `production.tfvars` and merge. New passwords are made and the app restarts with them. Everyone is signed out, and requests may fail for a few minutes while old containers finish.
 
-Stripe keys are separate: repeat [SETUP.md, step 5](SETUP.md#5-billing-in-stripe-test-mode-optional), then raise `secrets_version` so the app picks them up.
+Stripe and mail settings are separate: repeat [SETUP.md, step 5 or 6](SETUP.md#5-billing-in-stripe-test-mode-optional), then raise `secrets_version` so the app picks them up.
 
 ### Terraform says the state is locked
 
